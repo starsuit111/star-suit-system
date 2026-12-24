@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>STAR SUIT — نظام إدارة البدلات والمالية والتقويم</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-main: #f3f5f9;
+      --surface: #ffffff;
+      --ink: #0f172a;
+      --gold: #d97706;
+      --emerald: #059669;
+    }
+    * {
+      font-family: 'Cairo', system-ui, -apple-system, sans-serif;
+    }
+    body {
+      background-color: var(--bg-main);
+      color: var(--ink);
+      overflow-x: hidden;
+    }
+    .luxury-header {
+      background: linear-gradient(135deg, #090d16 0%, #111827 55%, #064e3b 135%);
+    }
+    .badge-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      padding: 0.22rem 0.65rem;
+      border-radius: 9999px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+    .scroll-thin::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .scroll-thin::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    @keyframes overduePulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.28); }
+      50% { box-shadow: 0 0 0 5px rgba(239, 68, 68, 0); }
+    }
+    .overdue-cell {
+      background: linear-gradient(180deg, #fef2f2 0%, #fee2e2 100%) !important;
+      border-color: #ef4444 !important;
+      animation: overduePulse 2.3s infinite;
+    }
+    .overdue-row {
+      background-color: #fef2f2 !important;
+    }
+    .overdue-row:hover {
+      background-color: #fee2e2 !important;
+    }
+    @media print {
+      body * { visibility: hidden !important; }
+      #printArea, #printArea * { visibility: visible !important; }
+      #printArea {
+        position: fixed !important;
+        inset: 0 !important;
+        width: 100% !important;
+        background: #ffffff !important;
+        padding: 24px !important;
+        z-index: 99999 !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Header -->
+  <header class="luxury-header text-white shadow-xl sticky top-0 z-30">
+    <div class="max-w-[1460px] mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-12 h-12 rounded-2xl bg-amber-500/20 border border-amber-400/50 flex items-center justify-center text-2xl shadow-inner">
+          ⭐
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-black tracking-tight flex items-center gap-2">
+            <span>STAR SUIT — نظام إدارة البدلات والمالية</span>
+            <span class="px-2 py-0.5 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-[11px] font-extrabold">Full Option</span>
+          </h1>
+          <p class="text-xs text-slate-300">حجوزات • خصومات مرنة • قائمة أسعار • تسليم واستلام • تعارض البدلات • إيرادات • مصاريف • سلف • تقويم</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button onclick="openBookingModal()" class="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs sm:text-sm shadow transition">
+          ＋ حجز / بيع جديد
+        </button>
+        <button onclick="openExpenseModal()" class="px-3 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs sm:text-sm transition">
+          − مصروف
+        </button>
+        <button onclick="openAdvanceModal()" class="px-3 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs sm:text-sm transition">
+          🤝 سلفة
+        </button>
+        <button onclick="exportJSON()" class="px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition">
+          💾 JSON
+        </button>
+        <button onclick="exportCSV()" class="px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition">
+          📊 CSV
+        </button>
+        <label class="px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition cursor-pointer">
+          📥 استيراد
+          <input type="file" id="importJsonInput" accept=".json" class="hidden" onchange="importJSON(event)" />
+        </label>
+        <button onclick="openResetModal()" class="px-3 py-2.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/30 text-rose-100 text-xs font-bold transition">
+          ↺ تصفير
+        </button>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <nav class="bg-slate-950/60 border-t border-white/10">
+      <div class="max-w-[1460px] mx-auto px-4 sm:px-6 flex items-center gap-1.5 overflow-x-auto scroll-thin py-2">
+        <button data-tab="bookings" onclick="switchTab('bookings')" class="suite-tab px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold whitespace-nowrap transition">
+          🤵 الحجوزات والبدل
+        </button>
+        <button data-tab="pricelist" onclick="switchTab('pricelist')" class="suite-tab px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold whitespace-nowrap transition">
+          🏷️ قائمة الأسعار والخصومات
+        </button>
+        <button data-tab="calendar" onclick="switchTab('calendar')" class="suite-tab px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold whitespace-nowrap transition inline-flex items-center gap-1.5">
+          <span>📅 التقويم</span>
+          <span id="navOverdueBadge" class="hidden px-1.5 py-0.5 rounded-full text-[11px] bg-red-600 text-white font-black">0</span>
+        </button>
+        <button data-tab="revenue" onclick="switchTab('revenue')" class="suite-tab px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold whitespace-nowrap transition">
+          📈 الإيراد اليومي والشهري
+        </button>
+        <button data-tab="expenses" onclick="switchTab('expenses')" class="suite-tab px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold whitespace-nowrap transition">
+          💸 المصاريف التشغيلية
+        </button>
+        <button data-tab="advances" onclick="switchTab('advances')" class="suite-tab px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold whitespace-nowrap transition">
+          🤝 السلف والعُهد
+        </button>
+        <button data-tab="treasury" onclick="switchTab('treasury')" class="suite-tab px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold whitespace-nowrap transition">
+          🏦 التقارير والخزينة
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-5 left-5 z-50 flex flex-col gap-2 max-w-sm"></div>
+
+  <!-- Main Workspace -->
+  <main class="max-w-[1460px] w-full mx-auto px-4 sm:px-6 py-6 flex-1 space-y-6">
+
+    <!-- Smart Alerts Bar -->
+    <section id="alertsBar" class="grid grid-cols-1 md:grid-cols-3 gap-3"></section>
+
+    <!-- KPI Grid -->
+    <section id="kpiGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3"></section>
+
+    <!-- TAB 1: BOOKINGS -->
+    <section id="tab-bookings" class="tab-panel space-y-5">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <h2 class="text-base font-black text-slate-900">🔎 البحث والفلترة</h2>
+            <span id="bookingsCountBadge" class="badge-pill bg-slate-100 text-slate-700">0 سجل</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="setViewMode('table')" id="btnViewTable" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-slate-900 text-white">جدول</button>
+            <button onclick="setViewMode('cards')" id="btnViewCards" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-slate-100 text-slate-700">بطاقات</button>
+            <button onclick="resetFilters()" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-amber-50 text-amber-800 hover:bg-amber-100">مسح الفلاتر</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+          <input id="filterSearch" oninput="renderBookingsTab()" type="text" placeholder="اسم العميل، صفحة، هاتف، بدلة..." class="lg:col-span-2 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-amber-500" />
+          <select id="filterStatus" onchange="renderBookingsTab()" class="px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white outline-none">
+            <option value="all">كل الحالات</option>
+            <option value="overdue">🚨 متأخرة في الاستلام</option>
+            <option value="pickup_today">📦 تسليم اليوم (هيستلم)</option>
+            <option value="return_today">🔄 استلام اليوم (هيسلّم)</option>
+            <option value="unpaid_balance">💸 عليها باقي مستحق</option>
+            <option value="discounted">🏷️ عليها خصم</option>
+            <option value="paid">✅ تم الدفع</option>
+            <option value="delivered">🚚 تم الاستلام (سُلّم للعميل)</option>
+            <option value="returned">↩️ تم التسليم (استُلم من العميل)</option>
+            <option value="refunded">🔁 تم الاسترجاع</option>
+            <option value="conflict">⚡ تعارض مواعيد بدلة</option>
+          </select>
+          <select id="filterPayment" onchange="renderBookingsTab()" class="px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white outline-none">
+            <option value="all">كل وسائل الدفع</option>
+            <option value="نقدي">نقدي</option>
+            <option value="فودافون كاش">فودافون كاش</option>
+            <option value="إنستاباي">إنستاباي</option>
+            <option value="تحويل بنكي">تحويل بنكي</option>
+          </select>
+          <input id="filterFromDate" onchange="renderBookingsTab()" type="date" class="px-3 py-2.5 rounded-xl border border-slate-300 text-sm outline-none" />
+          <input id="filterToDate" onchange="renderBookingsTab()" type="date" class="px-3 py-2.5 rounded-xl border border-slate-300 text-sm outline-none" />
+        </div>
+      </div>
+
+      <!-- Stacked Table View -->
+      <div id="tableView" class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+        <div class="overflow-x-auto scroll-thin">
+          <table class="w-full text-right border-collapse min-w-[1060px]">
+            <thead>
+              <tr class="bg-slate-900 text-white text-xs">
+                <th class="p-3.5 font-extrabold">العميل / العنوان / التواصل / البدلة</th>
+                <th class="p-3.5 font-extrabold">النوع والمواعيد والدفع</th>
+                <th class="p-3.5 font-extrabold">المالية (قبل / خصم / صافي / باقي)</th>
+                <th class="p-3.5 font-extrabold">حالات التنفيذ (تبديل فوري)</th>
+                <th class="p-3.5 font-extrabold">الملاحظات</th>
+                <th class="p-3.5 font-extrabold text-center">إجراءات</th>
+              </tr>
+            </thead>
+            <tbody id="bookingsTableBody" class="divide-y divide-slate-100 text-sm"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Stacked Cards View -->
+      <div id="cardsView" class="hidden grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+    </section>
+
+    <!-- TAB 2: PRICE LIST & DISCOUNTS -->
+    <section id="tab-pricelist" class="tab-panel hidden space-y-5">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-black text-slate-900">🏷️ قائمة الأسعار والخصومات السريعة</h2>
+            <p class="text-xs text-slate-500">اختار نسبة خصم (50%، 20%، 3% أو مخصص) عشان تشوف السعر قبل وبعد الخصم وتبيع بالخصم مباشرة.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="priceCategoryFilter" onchange="renderPriceListTab()" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white outline-none">
+              <option value="all">كل الأقسام</option>
+              <option value="قمصان">قمصان</option>
+              <option value="أحذية">أحذية</option>
+              <option value="أحزمة">أحزمة</option>
+              <option value="إكسسوارات">إكسسوارات</option>
+            </select>
+            <button onclick="openPriceItemModal()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black">
+              ＋ إضافة صنف
+            </button>
+          </div>
+        </div>
+
+        <!-- Global Quick Discount Bar -->
+        <div class="bg-amber-50/80 border border-amber-200 rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-xs font-black text-amber-950 ml-1">خصم سريع على القائمة:</span>
+            <button type="button" onclick="setGlobalDiscountPreset(0)" class="px-3 py-1.5 rounded-xl bg-white border border-slate-300 text-xs font-extrabold hover:bg-slate-100">بدون خصم</button>
+            <button type="button" onclick="setGlobalDiscountPreset(3)" class="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-extrabold hover:bg-slate-800">3%</button>
+            <button type="button" onclick="setGlobalDiscountPreset(20)" class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-extrabold hover:bg-indigo-700">20%</button>
+            <button type="button" onclick="setGlobalDiscountPreset(50)" class="px-3 py-1.5 rounded-xl bg-rose-600 text-white text-xs font-extrabold hover:bg-rose-700">50%</button>
+          </div>
+          <div class="flex items-center gap-2 text-xs font-bold">
+            <span>نسبة مخصصة %:</span>
+            <input id="globalDiscountPct" type="number" min="0" max="100" step="0.5" value="0" oninput="renderPriceListTab()" class="w-20 px-2.5 py-1.5 rounded-xl border border-amber-300 bg-white text-center font-black outline-none" />
+          </div>
+        </div>
+
+        <div id="priceListSections" class="space-y-5"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: CALENDAR -->
+    <section id="tab-calendar" class="tab-panel hidden space-y-5">
+      <div id="calendarOverdueBanner" class="hidden rounded-2xl border-2 border-red-500 bg-red-50 p-4 shadow-sm space-y-3"></div>
+
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+        <div class="xl:col-span-7 bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 sm:p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 id="calendarMonthTitle" class="text-lg font-black text-slate-900">📅 التقويم الشهري</h2>
+              <p class="text-xs text-slate-500">اضغط على أي يوم لعرض <strong class="text-sky-700">اللي هيستلم</strong> و <strong class="text-amber-700">اللي هيسلّم</strong> والمتأخرين.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button onclick="shiftCalendarMonth(-1)" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-extrabold">▶ السابق</button>
+              <button onclick="goCalendarToday()" class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold">اليوم</button>
+              <button onclick="shiftCalendarMonth(1)" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-extrabold">التالي ◀</button>
+              <input id="calendarMonthPicker" type="month" onchange="onCalendarMonthPicker(event)" class="px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs font-bold outline-none" />
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-3 text-[11px] font-bold text-slate-600 bg-slate-50 px-3 py-2 rounded-xl border border-slate-200/70">
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-sky-500"></span> اللي هيستلم (تسليم للعميل)</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span> اللي هيسلّم (استلام من العميل)</span>
+            <span class="inline-flex items-center gap-1.5 text-red-700"><span class="w-2.5 h-2.5 rounded-full bg-red-600 animate-pulse"></span> متأخر لم يُسلّم</span>
+          </div>
+
+          <div class="grid grid-cols-7 gap-1.5 text-center text-xs font-extrabold text-slate-500">
+            <div class="py-1.5">السبت</div>
+            <div class="py-1.5">الأحد</div>
+            <div class="py-1.5">الإثنين</div>
+            <div class="py-1.5">الثلاثاء</div>
+            <div class="py-1.5">الأربعاء</div>
+            <div class="py-1.5">الخميس</div>
+            <div class="py-1.5 text-rose-600">الجمعة</div>
+          </div>
+
+          <div id="calendarGrid" class="grid grid-cols-7 gap-1.5"></div>
+        </div>
+
+        <!-- Day Details Drawer -->
+        <aside class="xl:col-span-5 bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 sm:p-5 space-y-4 sticky top-28">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+            <div>
+              <div class="text-xs font-bold text-slate-400">تفاصيل اليوم المحدد</div>
+              <h3 id="drawerDateTitle" class="text-lg font-black text-slate-900">—</h3>
+            </div>
+            <button onclick="openBookingModalForDate(selectedCalendarDate)" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold">
+              ＋ حجز في هذا اليوم
+            </button>
+          </div>
+
+          <div class="grid grid-cols-3 gap-1.5 bg-slate-100 p-1 rounded-xl text-xs font-extrabold">
+            <button id="drawerTabPickups" onclick="setDrawerTab('pickups')" class="py-2 rounded-lg transition">
+              📦 اللي هيستلم <span id="drawerPickupsCount">(0)</span>
+            </button>
+            <button id="drawerTabReturns" onclick="setDrawerTab('returns')" class="py-2 rounded-lg transition">
+              🔄 اللي هيسلّم <span id="drawerReturnsCount">(0)</span>
+            </button>
+            <button id="drawerTabOverdue" onclick="setDrawerTab('overdue')" class="py-2 rounded-lg transition">
+              🚨 متأخرين <span id="drawerOverdueCount">(0)</span>
+            </button>
+          </div>
+
+          <div id="drawerCardsList" class="space-y-3 max-h-[62vh] overflow-y-auto scroll-thin pr-0.5"></div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- TAB 4: REVENUE -->
+    <section id="tab-revenue" class="tab-panel hidden space-y-5">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-black text-slate-900">📈 الإيراد اليومي والشهري</h2>
+            <p class="text-xs text-slate-500">تجميع تلقائي لتحصيلات الحجوزات (بعد الخصم) + الإيرادات اليدوية والبيع السريع.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <input id="revenueMonthFilter" type="month" onchange="renderRevenueTab()" class="px-3 py-2 rounded-xl border border-slate-300 text-sm outline-none" />
+            <button onclick="openRevenueModal()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-extrabold">
+              ＋ إضافة إيراد يدوي
+            </button>
+          </div>
+        </div>
+
+        <div id="revenueSummaryCards" class="grid grid-cols-1 sm:grid-cols-4 gap-3"></div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200">
+            <h3 class="text-sm font-extrabold text-slate-800 mb-3">📊 الإيراد اليومي للشهر المختار</h3>
+            <div id="dailyRevenueBars" class="space-y-2 max-h-72 overflow-y-auto scroll-thin text-xs"></div>
+          </div>
+          <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200">
+            <h3 class="text-sm font-extrabold text-slate-800 mb-3">🗓️ الإيراد الشهري (آخر 6 أشهر)</h3>
+            <div id="monthlyRevenueBars" class="space-y-2.5 text-xs"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+        <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+          <h3 class="font-extrabold text-slate-900 text-sm">سجل الإيرادات اليدوية والبيع السريع</h3>
+          <span id="manualRevenueBadge" class="badge-pill bg-emerald-50 text-emerald-800">0 بند</span>
+        </div>
+        <div class="overflow-x-auto scroll-thin">
+          <table class="w-full text-right border-collapse min-w-[740px]">
+            <thead>
+              <tr class="bg-slate-900 text-white text-xs">
+                <th class="p-3">التاريخ</th>
+                <th class="p-3">البند / الوصف</th>
+                <th class="p-3">التصنيف</th>
+                <th class="p-3">وسيلة الدفع</th>
+                <th class="p-3">المبلغ</th>
+                <th class="p-3">ملاحظات</th>
+                <th class="p-3 text-center">إجراءات</th>
+              </tr>
+            </thead>
+            <tbody id="revenueTableBody" class="divide-y divide-slate-100 text-sm"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: EXPENSES -->
+    <section id="tab-expenses" class="tab-panel hidden space-y-5">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-black text-slate-900">💸 المصاريف التشغيلية</h2>
+            <p class="text-xs text-slate-500">إيجار، كهرباء، تنظيف/دراي كلين، تسويق، صيانة، أخرى.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="expenseCategoryFilter" onchange="renderExpensesTab()" class="px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white outline-none">
+              <option value="all">كل البنود</option>
+              <option value="إيجار">إيجار</option>
+              <option value="كهرباء">كهرباء</option>
+              <option value="تنظيف/دراي كلين">تنظيف/دراي كلين</option>
+              <option value="تسويق">تسويق</option>
+              <option value="صيانة">صيانة</option>
+              <option value="أخرى">أخرى</option>
+            </select>
+            <button onclick="openExpenseModal()" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-extrabold">
+              ＋ إضافة مصروف
+            </button>
+          </div>
+        </div>
+        <div id="expensesSummaryCards" class="grid grid-cols-1 sm:grid-cols-4 gap-3"></div>
+        <div id="expenseCategoryBars" class="bg-slate-50 rounded-2xl p-4 border border-slate-200 space-y-2 text-xs"></div>
+      </div>
+
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+        <div class="overflow-x-auto scroll-thin">
+          <table class="w-full text-right border-collapse min-w-[780px]">
+            <thead>
+              <tr class="bg-slate-900 text-white text-xs">
+                <th class="p-3">التاريخ</th>
+                <th class="p-3">البند</th>
+                <th class="p-3">الوصف</th>
+                <th class="p-3">وسيلة الدفع</th>
+                <th class="p-3">مرجع</th>
+                <th class="p-3">المبلغ</th>
+                <th class="p-3 text-center">إجراءات</th>
+              </tr>
+            </thead>
+            <tbody id="expensesTableBody" class="divide-y divide-slate-100 text-sm"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 6: ADVANCES -->
+    <section id="tab-advances" class="tab-panel hidden space-y-5">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-black text-slate-900">🤝 السلف والعُهد</h2>
+            <p class="text-xs text-slate-500">متابعة سلف الموظفين والشركاء وتسجيل السداد الجزئي أو الكلي.</p>
+          </div>
+          <button onclick="openAdvanceModal()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-extrabold">
+            ＋ تسجيل سلفة
+          </button>
+        </div>
+        <div id="advancesSummaryCards" class="grid grid-cols-1 sm:grid-cols-4 gap-3"></div>
+      </div>
+
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+        <div class="overflow-x-auto scroll-thin">
+          <table class="w-full text-right border-collapse min-w-[840px]">
+            <thead>
+              <tr class="bg-slate-900 text-white text-xs">
+                <th class="p-3">الموظف / الدور</th>
+                <th class="p-3">التاريخ / الاستحقاق</th>
+                <th class="p-3">قيمة السلفة</th>
+                <th class="p-3">المسدد</th>
+                <th class="p-3">المتبقي</th>
+                <th class="p-3">الحالة</th>
+                <th class="p-3">ملاحظات</th>
+                <th class="p-3 text-center">إجراءات</th>
+              </tr>
+            </thead>
+            <tbody id="advancesTableBody" class="divide-y divide-slate-100 text-sm"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 7: TREASURY & CLOSING -->
+    <section id="tab-treasury" class="tab-panel hidden space-y-5">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-black text-slate-900">🏦 التقارير والخزينة وإقفال الشهر</h2>
+            <p class="text-xs text-slate-500">توزيع الخزينة حسب وسيلة الدفع، صافي الربح، وحفظ لقطات الإقفال الشهري.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <input id="closingMonthInput" type="month" class="px-3 py-2 rounded-xl border border-slate-300 text-sm outline-none" />
+            <button onclick="saveMonthlyClosing()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-extrabold">
+              🔒 إقفال وحفظ الشهر
+            </button>
+            <button onclick="printFinancialReport()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs sm:text-sm font-extrabold">
+              🖨️ طباعة التقرير المالي
+            </button>
+          </div>
+        </div>
+
+        <div id="treasuryMethodsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+        <div id="netProfitFormulaBox" class="p-4 rounded-2xl bg-slate-900 text-white text-sm space-y-1"></div>
+      </div>
+
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 space-y-3">
+        <h3 class="font-extrabold text-slate-900 text-sm">📌 لقطات الإقفال الشهري</h3>
+        <div id="closingsList" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 text-xs"></div>
+      </div>
+    </section>
+
+    <!-- Audit Log -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 sm:p-5">
+      <div class="flex items-center justify-between gap-2 mb-3">
+        <div>
+          <h2 class="text-base font-black text-slate-900">📜 سجل العمليات (Audit Log)</h2>
+          <p class="text-xs text-slate-500">توثيق تلقائي لكل إضافة، تعديل، خصم، تبديل حالة، سداد، أو طباعة.</p>
+        </div>
+        <button onclick="clearAuditLog()" class="text-xs font-bold text-rose-600 hover:underline">مسح السجل</button>
+      </div>
+      <div id="auditLogList" class="max-h-56 overflow-y-auto scroll-thin divide-y divide-slate-100 text-xs"></div>
+    </section>
+  </main>
+
+  <!-- Booking Modal -->
+  <div id="bookingModal" class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
+    <div class="bg-white rounded-3xl shadow-2xl w-full max-w-4xl max-h-[92vh] overflow-y-auto border border-slate-200">
+      <div class="sticky top-0 bg-slate-900 text-white px-6 py-4 flex items-center justify-between z-10">
+        <div>
+          <h3 id="bookingModalTitle" class="text-lg font-black">إضافة حجز / بيع بدلة — STAR SUIT</h3>
+          <p class="text-xs text-slate-300">حساب تلقائي للخصم والباقي + إضافة سريعة من قائمة الأسعار + كشف تعارض البدلة</p>
+        </div>
+        <button onclick="closeBookingModal()" class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 font-bold">✕</button>
+      </div>
+
+      <form id="bookingForm" onsubmit="saveBooking(event)" class="p-6 space-y-5">
+        <input type="hidden" id="bookingId" />
+        <div id="modalConflictBox" class="hidden p-3.5 rounded-2xl bg-amber-50 border border-amber-300 text-amber-900 text-xs font-bold"></div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">اسم العميل / الصفحة *</label>
+            <input id="fClientName" required type="text" placeholder="مثال: كريم حسن - STAR SUIT" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-amber-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">العنوان *</label>
+            <input id="fAddress" required type="text" placeholder="الزقازيق - شارع الغشام" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-amber-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">رقم التلفون *</label>
+            <input id="fPhone" required type="tel" placeholder="01012345678" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-amber-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">رقم واتساب</label>
+            <input id="fWhatsapp" type="tel" placeholder="01012345678" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-amber-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">نوع العملية</label>
+            <select id="fOrderType" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white outline-none">
+              <option value="إيجار">إيجار</option>
+              <option value="بيع">بيع</option>
+              <option value="إكسسوارات">إكسسوارات</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">وسيلة الدفع</label>
+            <select id="fPaymentMethod" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white outline-none">
+              <option value="نقدي">نقدي</option>
+              <option value="فودافون كاش">فودافون كاش</option>
+              <option value="إنستاباي">إنستاباي</option>
+              <option value="تحويل بنكي">تحويل بنكي</option>
+            </select>
+          </div>
+          <div class="sm:col-span-3">
+            <label class="block text-xs font-bold text-slate-700 mb-1">البدلة / الصنف *</label>
+            <input id="fSuit" oninput="checkFormConflict()" required type="text" placeholder="مثال: بدلة توكسيدو كحلي S-104 مقاس 52" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-amber-500" />
+          </div>
+
+          <!-- Quick Price List Add-on Box -->
+          <div class="sm:col-span-3 bg-amber-50/70 border border-amber-200 rounded-2xl p-3.5 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs font-black text-amber-950">🏷️ إضافة سريعة من قائمة الأسعار (تُضاف للنص وتُجمع على السعر قبل الخصم)</span>
+              <button type="button" onclick="clearSelectedAddons()" class="text-[11px] font-bold text-rose-700 hover:underline">مسح المضافات</button>
+            </div>
+            <div class="flex flex-col sm:flex-row gap-2">
+              <select id="quickPriceSelect" class="flex-1 px-3 py-2 rounded-xl border border-amber-300 text-xs font-bold bg-white outline-none"></select>
+              <button type="button" onclick="addQuickPriceToBooking()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black shrink-0">
+                ＋ إضافة للطلب
+              </button>
+            </div>
+            <div id="selectedAddonsChips" class="flex flex-wrap gap-1.5 text-xs"></div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">تاريخ التسليم للعميل *</label>
+            <input id="fDeliveryDate" onchange="checkFormConflict()" required type="date" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">تاريخ الاستلام من العميل *</label>
+            <input id="fReturnDate" onchange="checkFormConflict()" required type="date" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">سبب الخصم</label>
+            <input id="fDiscountReason" type="text" placeholder="عروض موسمية / عميل VIP / باكدج" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none" />
+          </div>
+        </div>
+
+        <!-- Discount Box -->
+        <div class="bg-rose-50/70 rounded-2xl p-4 border border-rose-200 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-black text-rose-900">🎯 الخصم (نسبة % أو مبلغ ثابت)</span>
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" onclick="applyBookingDiscountPreset('percent', 0)" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-[11px] font-bold">0%</button>
+              <button type="button" onclick="applyBookingDiscountPreset('percent', 3)" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white text-[11px] font-bold">3%</button>
+              <button type="button" onclick="applyBookingDiscountPreset('percent', 20)" class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-[11px] font-bold">20%</button>
+              <button type="button" onclick="applyBookingDiscountPreset('percent', 50)" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white text-[11px] font-bold">50%</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">نوع الخصم</label>
+              <select id="fDiscountType" onchange="recalcBalance()" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white outline-none">
+                <option value="percent">نسبة مئوية (%)</option>
+                <option value="amount">مبلغ ثابت (ج.م)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">قيمة الخصم</label>
+              <input id="fDiscountValue" oninput="recalcBalance()" type="number" min="0" step="0.5" value="0" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">قيمة الخصم بالجنيه (تلقائي)</label>
+              <input id="fDiscountAmount" readonly type="number" class="w-full px-3.5 py-2.5 rounded-xl border border-rose-200 text-sm bg-white font-black text-rose-700 outline-none" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Financials Box -->
+        <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200 grid grid-cols-1 sm:grid-cols-4 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">السعر قبل الخصم (ج.م) *</label>
+            <input id="fTotalAmount" oninput="recalcBalance()" required type="number" min="0" step="0.5" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">الصافي بعد الخصم (تلقائي)</label>
+            <input id="fNetAmount" readonly type="number" class="w-full px-3.5 py-2.5 rounded-xl border border-emerald-200 text-sm bg-emerald-50 font-black text-emerald-800 outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">العربون (ج.م)</label>
+            <input id="fDeposit" oninput="recalcBalance()" type="number" min="0" step="0.5" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">الباقي (تلقائي)</label>
+            <input id="fBalance" readonly type="number" class="w-full px-3
